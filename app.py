@@ -179,11 +179,18 @@ def main() -> None:
         f"Search Query: `{SEARCH_KEYWORDS}`  |  Filters: **Past 24 hours** & **United States**"
     )
 
-    # Session cookie indicator in sidebar
+    # Session cookie indicator & upload/download in sidebar
     with st.sidebar:
         st.header("Session & Info")
         if base_settings.session_file.exists():
             st.success("Saved LinkedIn session cookies found.")
+            st.download_button(
+                label="Download Session Cookies",
+                data=base_settings.session_file.read_bytes(),
+                file_name="linkedin_session.json",
+                mime="application/json",
+                use_container_width=True,
+            )
             if st.button("Clear Saved Session Cookies", use_container_width=True):
                 base_settings.session_file.unlink(missing_ok=True)
                 st.rerun()
@@ -191,6 +198,19 @@ def main() -> None:
             st.info(
                 "No saved LinkedIn session yet. It will be saved automatically after your first login."
             )
+
+        uploaded_session = st.file_uploader(
+            "Upload linkedin_session.json (optional)",
+            type=["json"],
+            help=(
+                "If LinkedIn blocks logins from a cloud IP, log in locally once "
+                "and upload output/linkedin_session.json here."
+            ),
+        )
+        if uploaded_session is not None:
+            base_settings.session_file.parent.mkdir(parents=True, exist_ok=True)
+            base_settings.session_file.write_bytes(uploaded_session.getvalue())
+            st.success("Uploaded LinkedIn session cookies!")
         st.markdown("---")
         st.markdown(
             "**Template Placeholders:**\n"

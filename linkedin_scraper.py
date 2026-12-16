@@ -158,22 +158,65 @@ class LinkedInScraper:
         page.goto(LINKEDIN_LOGIN_URL, wait_until="domcontentloaded", timeout=45000)
         human_delay(1.5, 2.8)
 
-        email_input = page.locator("#username")
-        password_input = page.locator("#password")
+        # Dismiss cookie consent banner if LinkedIn displays one
+        try:
+            accept_btn = page.locator(
+                "button[action-type='ACCEPT'], button:has-text('Accept')"
+            ).first
+            if accept_btn.is_visible(timeout=1500):
+                accept_btn.click()
+                human_delay(0.5, 1.0)
+        except Exception:
+            pass
 
-        email_input.wait_for(state="visible", timeout=15000)
-        email_input.click()
-        email_input.type(self.settings.linkedin_email, delay=random.randint(45, 105))
-        human_delay(0.6, 1.4)
+        if any(
+            token in page.url.lower()
+            for token in ("/checkpoint", "/challenge", "add-phone", "pin")
+        ):
+            if not self._wait_for_2fa_or_checkpoint(page):
+                raise LinkedInAuthError(
+                    "Timed out waiting for LinkedIn 2FA / security verification."
+                )
 
-        password_input.click()
-        password_input.type(
-            self.settings.linkedin_password, delay=random.randint(50, 115)
-        )
-        human_delay(0.7, 1.5)
+        if not self._is_logged_in(page):
+            email_input = page.locator(
+                "#username, input[name='session_key'], input[autocomplete='username']"
+            ).first
+            password_input = page.locator(
+                "#password, input[name='session_password'], input[autocomplete='current-password']"
+            ).first
 
-        page.locator("button[type='submit']").first.click()
-        human_delay(3.0, 5.0)
+            try:
+                email_input.wait_for(state="visible", timeout=15000)
+            except PlaywrightTimeoutError as exc:
+                if self._is_logged_in(page):
+                    self._save_session(context)
+                    return
+                page_title = ""
+                try:
+                    page_title = page.title()
+                except Exception:
+                    pass
+                raise LinkedInAuthError(
+                    f"LinkedIn login form did not appear (URL: {page.url}, title: '{page_title}'). "
+                    "LinkedIn often blocks logins or shows a CAPTCHA from cloud server IPs "
+                    "(such as Streamlit Cloud). Run locally once (`streamlit run app.py`) to "
+                    "save `output/linkedin_session.json`, then upload it in the sidebar."
+                ) from exc
+
+            email_input.click()
+            email_input.type(self.settings.linkedin_email, delay=random.randint(45, 105))
+            human_delay(0.6, 1.4)
+
+            password_input.wait_for(state="visible", timeout=10000)
+            password_input.click()
+            password_input.type(
+                self.settings.linkedin_password, delay=random.randint(50, 115)
+            )
+            human_delay(0.7, 1.5)
+
+            page.locator("button[type='submit']").first.click()
+            human_delay(3.0, 5.0)
 
         # Check for invalid credentials alert
         error_banner = page.locator("#error-for-password, #error-for-username, .alert-error")
