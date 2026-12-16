@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import queue
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -12,6 +14,23 @@ from typing import Any
 
 import pandas as pd
 import streamlit as st
+
+
+@st.cache_resource
+def install_playwright_browsers():
+    try:
+        subprocess.run(
+            ["playwright", "install", "chromium"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+    except Exception as e:
+        st.warning(f"Playwright install warning: {e}")
+
+
+install_playwright_browsers()
 
 from config import (
     DEFAULT_EMAIL_BODY_TEMPLATE,
