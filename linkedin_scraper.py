@@ -226,7 +226,15 @@ class LinkedInScraper:
             )
             human_delay(0.7, 1.5)
 
-            page.locator("button[type='submit']").first.click()
+            submit_btn = page.locator(
+                "button[type='submit']:visible, "
+                "button[data-litms-control-urn='login-submit']:visible, "
+                "button:has-text('Sign in'):visible"
+            ).first
+            try:
+                submit_btn.click(timeout=8000)
+            except PlaywrightTimeoutError:
+                password_input.press("Enter")
             human_delay(3.0, 5.0)
 
         # Check for invalid credentials alert
