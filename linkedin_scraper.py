@@ -5,6 +5,9 @@ from __future__ import annotations
 import logging
 import random
 import re
+import shutil
+import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -452,6 +455,58 @@ class LinkedInScraper:
             "extracted_at": datetime.now(timezone.utc).isoformat(),
         }
 
+    def _launch_browser(
+        self, playwright_instance: Any, notify: Callable[[str], None]
+    ) -> Browser:
+        """Launch Chromium, auto-installing Playwright browsers on first cloud run."""
+        launch_args = [
+            "--disable-blink-features=AutomationControlled",
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
+        ]
+        try:
+            return playwright_instance.chromium.launch(
+                headless=self.settings.headless,
+                args=launch_args,
+            )
+        except Exception as first_err:
+            err_msg = str(first_err)
+            if (
+                "Executable doesn't exist" not in err_msg
+                and "playwright install" not in err_msg
+            ):
+                raise
+
+            logger.info("Playwright Chromium not found; installing automatically...")
+            notify("Installing Playwright Chromium browser (first-time setup)...")
+            try:
+                subprocess.run(
+                    [sys.executable, "-m", "playwright", "install", "chromium"],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                return playwright_instance.chromium.launch(
+                    headless=self.settings.headless,
+                    args=launch_args,
+                )
+            except Exception as install_err:
+                system_chrome = (
+                    shutil.which("chromium")
+                    or shutil.which("chromium-browser")
+                    or shutil.which("google-chrome")
+                )
+                if system_chrome:
+                    logger.info("Falling back to system browser: %s", system_chrome)
+                    return playwright_instance.chromium.launch(
+                        executable_path=system_chrome,
+                        headless=self.settings.headless,
+                        args=launch_args,
+                    )
+                raise RuntimeError(
+                    f"Failed to install/launch Chromium: {install_err}"
+                ) from install_err
+
     def scrape_posts(
         self,
         max_posts: int,
@@ -468,13 +523,7 @@ class LinkedInScraper:
 
         with sync_playwright() as p:
             notify("Launching Playwright Chromium browser...")
-            browser = p.chromium.launch(
-                headless=self.settings.headless,
-                args=[
-                    "--disable-blink-features=AutomationControlled",
-                    "--no-sandbox",
-                ],
-            )
+            browser = self._launch_browser(p, notify)
             context = self._create_context(browser, use_saved_session=True)
             page = context.new_page()
 
