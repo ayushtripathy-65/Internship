@@ -228,14 +228,22 @@ class LinkedInScraper:
 
             submit_btn = page.locator(
                 "button[data-litms-control-urn='login-submit']:visible, "
-                "form.login__form button[type='submit']:visible, "
-                "button[aria-label='Sign in']:visible"
+                "button[aria-label='Sign in']:visible, "
+                "form button[type='submit']:visible, "
+                "button.btn__primary--large:visible"
             ).first
             try:
                 submit_btn.click(timeout=5000)
             except PlaywrightTimeoutError:
                 password_input.press("Enter")
-            human_delay(3.0, 5.0)
+
+            try:
+                page.wait_for_url(
+                    lambda url: "/login" not in url.lower(), timeout=12000
+                )
+            except PlaywrightTimeoutError:
+                pass
+            human_delay(1.5, 2.5)
 
         # Check for invalid credentials alert
         error_banner = page.locator("#error-for-password, #error-for-username, .alert-error")
@@ -246,7 +254,7 @@ class LinkedInScraper:
         except PlaywrightTimeoutError:
             pass
 
-        # Handle 2FA / checkpoint if triggered
+        # Handle 2FA / checkpoint / on-page CAPTCHA if triggered
         if any(
             token in page.url.lower()
             for token in ("/checkpoint", "/challenge", "add-phone", "pin")
@@ -257,12 +265,24 @@ class LinkedInScraper:
                 )
 
         if not self._is_logged_in(page):
-            # One extra wait in case redirect was slow
-            human_delay(3.0, 4.5)
-            if not self._is_logged_in(page):
-                raise LinkedInAuthError(
-                    f"Unable to confirm LinkedIn login (current URL: {page.url})."
-                )
+            if not self.settings.headless:
+                # In visible browser mode, let the user finish any CAPTCHA/2FA on /login
+                if self._wait_for_2fa_or_checkpoint(page, timeout_sec=120):
+                    self._save_session(context)
+                    logger.info("Successfully logged in to LinkedIn.")
+                    return
+
+            body_preview = ""
+            try:
+                body_preview = clean_text(page.locator("body").inner_text())[:220]
+            except Exception:
+                pass
+            raise LinkedInAuthError(
+                f"Unable to confirm LinkedIn login (current URL: {page.url}, "
+                f"page text: '{body_preview}'). "
+                "Uncheck 'Run Browser Headless' and try again so you can see and complete "
+                "any CAPTCHA or 2FA prompt in the browser window."
+            )
 
         self._save_session(context)
         logger.info("Successfully logged in to LinkedIn.")
