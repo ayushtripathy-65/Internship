@@ -1,0 +1,18 @@
+# Environment & secrets
+.env
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Output, logs, and saved session cookies
+output/
+*.log
+*.csv
+*.xlsx
+*.json
+!requirements.txt
