@@ -179,26 +179,37 @@ class LinkedInScraper:
                 )
 
         if not self._is_logged_in(page):
+            # Wait briefly for client-side hydration on slower cloud containers
+            try:
+                page.wait_for_load_state("networkidle", timeout=10000)
+            except PlaywrightTimeoutError:
+                pass
+
             email_input = page.locator(
-                "#username, input[name='session_key'], input[autocomplete='username']"
+                "#username:visible, input[name='session_key']:visible, "
+                "input[autocomplete='username']:visible, input[type='email']:visible"
             ).first
             password_input = page.locator(
-                "#password, input[name='session_password'], input[autocomplete='current-password']"
+                "#password:visible, input[name='session_password']:visible, "
+                "input[autocomplete='current-password']:visible, input[type='password']:visible"
             ).first
 
             try:
-                email_input.wait_for(state="visible", timeout=15000)
+                email_input.wait_for(state="visible", timeout=20000)
             except PlaywrightTimeoutError as exc:
                 if self._is_logged_in(page):
                     self._save_session(context)
                     return
                 page_title = ""
+                body_preview = ""
                 try:
                     page_title = page.title()
+                    body_preview = clean_text(page.locator("body").inner_text())[:220]
                 except Exception:
                     pass
                 raise LinkedInAuthError(
-                    f"LinkedIn login form did not appear (URL: {page.url}, title: '{page_title}'). "
+                    f"LinkedIn login form did not appear (URL: {page.url}, title: '{page_title}', "
+                    f"page text: '{body_preview}'). "
                     "LinkedIn often blocks logins or shows a CAPTCHA from cloud server IPs "
                     "(such as Streamlit Cloud). Run locally once (`streamlit run app.py`) to "
                     "save `output/linkedin_session.json`, then upload it in the sidebar."
