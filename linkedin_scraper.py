@@ -7,7 +7,7 @@ import random
 import re
 import time
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from playwright.sync_api import (
@@ -452,12 +452,22 @@ class LinkedInScraper:
             "extracted_at": datetime.now(timezone.utc).isoformat(),
         }
 
-    def scrape_posts(self, max_posts: int) -> list[dict[str, Any]]:
+    def scrape_posts(
+        self,
+        max_posts: int,
+        status_callback: Callable[[str], None] | None = None,
+        progress_callback: Callable[[int, int], None] | None = None,
+    ) -> list[dict[str, Any]]:
         """Run the end-to-end LinkedIn scraping workflow and return extracted records."""
         records: list[dict[str, Any]] = []
         seen_keys: set[str] = set()
 
+        def notify(msg: str) -> None:
+            if status_callback:
+                status_callback(msg)
+
         with sync_playwright() as p:
+            notify("Launching Playwright Chromium browser...")
             browser = p.chromium.launch(
                 headless=self.settings.headless,
                 args=[
@@ -469,10 +479,12 @@ class LinkedInScraper:
             page = context.new_page()
 
             try:
+                notify("Logging in to LinkedIn...")
                 self._login(page, context)
 
                 search_url = self._build_search_url()
                 logger.info("Searching LinkedIn posts with query: %s", SEARCH_KEYWORDS)
+                notify("Searching LinkedIn posts (Past 24 hours, United States)...")
                 page.goto(search_url, wait_until="domcontentloaded", timeout=45000)
                 self._apply_search_filters(page)
 
@@ -534,6 +546,11 @@ class LinkedInScraper:
                             records.append(record)
                             added_this_pass += 1
                             progress.update(task, completed=len(records))
+                            if progress_callback:
+                                progress_callback(len(records), max_posts)
+                            notify(
+                                f"Extracted {len(records)}/{max_posts} post(s) — latest: {record['recruiter_name']}"
+                            )
                             logger.debug(
                                 "Extracted [%d/%d] %s | emails=%s",
                                 len(records),

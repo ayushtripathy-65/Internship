@@ -19,18 +19,18 @@ SEARCH_KEYWORDS = (
 )
 
 DEFAULT_EMAIL_SUBJECT = (
-    "Java Developer (C2C / W2) — Following up on your LinkedIn post"
+    "Java Developer (C2C / W2) — Available for Immediate Opportunities"
 )
 DEFAULT_EMAIL_BODY_TEMPLATE = (
     "Hi {first_name},\n\n"
-    "I came across your recent LinkedIn post ({post_url}) regarding Java Developer opportunities.\n\n"
-    "I am actively available for C2C / W2 / Full-Time roles in the United States "
-    "and would love to connect and share my updated resume.\n\n"
-    "Please let me know a good time to discuss or feel free to reply to this email.\n\n"
+    "I came across your recent LinkedIn post ({post_url}) regarding Java Developer / C2C / W2 opportunities.\n\n"
+    "I am Ayush Tripathy, actively available for C2C / W2 / Full-Time Java Developer roles in the United States. "
+    "I would be happy to share my updated resume and discuss further.\n\n"
+    "Phone: 7894155159\n"
+    "LinkedIn: https://www.linkedin.com/in/ayush-tripathy21\n\n"
+    "Looking forward to connecting with you.\n\n"
     "Best regards,\n"
-    "[Your Name]\n"
-    "[Your Phone Number]\n"
-    "[Your LinkedIn Profile URL]"
+    "Ayush Tripathy"
 )
 
 

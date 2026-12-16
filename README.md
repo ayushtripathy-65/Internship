@@ -27,13 +27,14 @@ An end-to-end Python automation tool built for the **API C2C Internship** task. 
 
 ```text
 INTERNSHIP/
-├── main.py               # CLI entry point & orchestration
+├── app.py                # Streamlit web application (primary UI)
+├── main.py               # Optional CLI entry point
 ├── linkedin_scraper.py   # Playwright LinkedIn login, search, and extraction
 ├── email_sender.py       # SMTP / Gmail outreach with template rendering & dry-run
-├── config.py             # Environment variable loading & validation
+├── config.py             # Environment variable loading & default templates
 ├── utils.py              # Logging, delays, email regex, CSV/Excel/JSON export
 ├── requirements.txt      # Python dependencies
-├── .env.example          # Template for sensitive credentials & email settings
+├── .env.example          # Optional template for credentials
 ├── .gitignore            # Keeps .env and output/ out of version control
 ├── README.md             # Setup, usage, and demo recording guide
 └── output/               # Auto-created: CSV, XLSX, JSON, session cookies, and logs
@@ -110,37 +111,24 @@ Requires **Python 3.10+**.
 
 ---
 
-## Step 4: Run the Project
+## Step 4: Run the Streamlit Web App (Recommended)
 
-### 1. First-Time Run (Demo + Dry Run — Recommended)
-Run in visible browser mode (`HEADLESS=false`) with `--demo --dry-run` so you can verify LinkedIn login (and complete 2FA if prompted), save session cookies, inspect the exported files, and preview the emails without sending anything:
+Launch the web interface with a single command:
 ```bash
-python main.py --demo --dry-run
-```
-
-### 2. Scrape Only (Export CSV, Excel, and JSON)
-```bash
-python main.py --scrape-only
+streamlit run app.py
 ```
 
-### 3. Full End-to-End Run (Scrape + Send Emails)
-```bash
-python main.py
-```
+1. Fill in your **LinkedIn Email**, **LinkedIn Password**, **Gmail Email**, and **Gmail App Password** in the UI (or pre-fill them in `.env`).
+2. Adjust **Max number of posts** (default `10`), **Demo Mode**, **Dry Run (recommended)**, or **Scrape Only**.
+3. Customize the pre-filled **Email Subject** and **Email Body Template** if needed.
+4. Click **Start Process**, view live progress, download **CSV** / **Excel**, and inspect email previews or delivery status.
 
-### 4. Demo Mode with Live Email Sending (First 10 Posts)
-```bash
-python main.py --demo
-```
-
-### 5. Send Emails Later from Saved JSON
-```bash
-python main.py --send-only
-```
-Or specify a particular file:
-```bash
-python main.py --send-only output/linkedin_recruiters_20261216_120000.json
-```
+### Optional CLI Mode
+You can also run the automation from the terminal:
+- **Demo + Dry Run:** `python main.py --demo --dry-run`
+- **Scrape Only:** `python main.py --scrape-only`
+- **Full End-to-End:** `python main.py`
+- **Send Only from Saved JSON:** `python main.py --send-only`
 
 ---
 

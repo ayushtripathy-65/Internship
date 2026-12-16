@@ -7,7 +7,7 @@ import smtplib
 import ssl
 from dataclasses import dataclass, field
 from email.message import EmailMessage
-from typing import Any
+from typing import Any, Callable
 
 from rich.panel import Panel
 from rich.progress import (
@@ -41,6 +41,7 @@ class EmailSummary:
     dry_run_count: int = 0
     sent_recipients: list[str] = field(default_factory=list)
     failed_recipients: list[dict[str, str]] = field(default_factory=list)
+    preview_emails: list[dict[str, str]] = field(default_factory=list)
 
 
 class EmailSender:
@@ -121,14 +122,23 @@ class EmailSender:
         return server
 
     def send_batch(
-        self, records: list[dict[str, Any]], dry_run: bool = False
+        self,
+        records: list[dict[str, Any]],
+        dry_run: bool = False,
+        status_callback: Callable[[str], None] | None = None,
+        progress_callback: Callable[[int, int], None] | None = None,
     ) -> EmailSummary:
         """Send (or dry-run) emails for all unique addresses in extracted records."""
         targets = self.build_targets(records)
         summary = EmailSummary(total_unique_emails=len(targets))
 
+        def notify(msg: str) -> None:
+            if status_callback:
+                status_callback(msg)
+
         if not targets:
             logger.warning("No valid recruiter email addresses found to send.")
+            notify("No valid recruiter email addresses found in extracted posts.")
             return summary
 
         if dry_run:
@@ -138,6 +148,14 @@ class EmailSender:
             )
             for idx, target in enumerate(targets, start=1):
                 subject, body = self.render_email(target)
+                summary.preview_emails.append(
+                    {
+                        "to": target["email"],
+                        "recruiter_name": target["recruiter_name"],
+                        "subject": subject,
+                        "body": body,
+                    }
+                )
                 preview = (
                     f"[bold]To:[/bold] {target['email']} ({target['recruiter_name']})\n"
                     f"[bold]Subject:[/bold] {subject}\n"
@@ -152,6 +170,8 @@ class EmailSender:
                     )
                 )
                 summary.dry_run_count += 1
+                if progress_callback:
+                    progress_callback(idx, len(targets))
             return summary
 
         # Live SMTP sending
@@ -209,6 +229,9 @@ class EmailSender:
                         logger.error("Failed to send email to %s: %s", to_email, exc)
 
                     progress.advance(task, 1)
+                    if progress_callback:
+                        progress_callback(idx + 1, len(targets))
+                    notify(f"Processed email {idx + 1}/{len(targets)}: {to_email}")
 
                     # Rate limit between emails (skip after the last email)
                     if idx < len(targets) - 1:
