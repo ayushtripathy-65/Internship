@@ -589,6 +589,60 @@ class LinkedInScraper:
                     f"Failed to install/launch Chromium: {install_err}"
                 ) from install_err
 
+    def _navigate_to_search(
+        self, page: Page, notify: Callable[[str], None]
+    ) -> None:
+        """Wait after login, then forcefully navigate to LinkedIn content search."""
+        notify("Login successful. Navigating to search page...")
+        logger.info("Login successful. Waiting 3-5 seconds before navigating to search...")
+        human_delay(3.0, 5.0)
+
+        search_url = self._build_search_url()
+        logger.info("Searching LinkedIn posts with query: %s", SEARCH_KEYWORDS)
+        logger.info("Target search URL: %s", search_url)
+        print(f"Target LinkedIn search URL: {search_url}")
+
+        for attempt in range(1, 3):
+            notify(f"Navigating to search page (attempt {attempt}/2): {search_url}")
+            try:
+                page.goto(search_url, wait_until="domcontentloaded", timeout=45000)
+                try:
+                    page.wait_for_url("**/search/results/content**", timeout=10000)
+                except PlaywrightTimeoutError:
+                    pass
+                human_delay(2.0, 3.0)
+
+                if "/search/results/content" in page.url:
+                    logger.info("Confirmed search page URL: %s", page.url)
+                    notify("Reached LinkedIn search results page. Applying filters...")
+                    return
+
+                logger.warning(
+                    "Attempt %d landed on %s instead of /search/results/content.",
+                    attempt,
+                    page.url,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Navigation attempt %d to search URL failed: %s", attempt, exc
+                )
+
+            if attempt == 1:
+                notify("Retrying navigation to LinkedIn search page...")
+                try:
+                    page.evaluate("url => window.location.assign(url)", search_url)
+                    human_delay(2.5, 4.0)
+                    if "/search/results/content" in page.url:
+                        logger.info("Confirmed search page URL: %s", page.url)
+                        notify("Reached LinkedIn search results page. Applying filters...")
+                        return
+                except Exception:
+                    pass
+
+        raise RuntimeError(
+            f"Failed to navigate to LinkedIn search results page. Current URL: {page.url}"
+        )
+
     def scrape_posts(
         self,
         max_posts: int,
@@ -613,10 +667,8 @@ class LinkedInScraper:
                 notify("Logging in to LinkedIn...")
                 self._login(page, context)
 
-                search_url = self._build_search_url()
-                logger.info("Searching LinkedIn posts with query: %s", SEARCH_KEYWORDS)
-                notify("Searching LinkedIn posts (Past 24 hours, United States)...")
-                page.goto(search_url, wait_until="domcontentloaded", timeout=45000)
+                self._navigate_to_search(page, notify)
+                notify("Applying filters (Past 24 hours, United States)...")
                 self._apply_search_filters(page)
 
                 card_selector = (

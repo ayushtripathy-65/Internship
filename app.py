@@ -359,7 +359,15 @@ def main() -> None:
 
         status_placeholder = st.empty()
         progress_bar = st.progress(0, text="Starting LinkedIn automation...")
+        with st.expander("Live Progress Log", expanded=True):
+            log_placeholder = st.empty()
+        status_logs: list[str] = []
         status_q: queue.Queue[tuple[str, Any]] = queue.Queue()
+
+        def append_status(msg: str) -> None:
+            status_placeholder.info(msg)
+            status_logs.append(f"• {msg}")
+            log_placeholder.markdown("\n".join(status_logs))
 
         records: list[dict[str, Any]] = []
         try:
@@ -375,7 +383,7 @@ def main() -> None:
                     while not status_q.empty():
                         kind, payload = status_q.get_nowait()
                         if kind == "status":
-                            status_placeholder.info(payload)
+                            append_status(payload)
                         elif kind == "progress":
                             done, total = payload
                             pct = min(int((done / max(total, 1)) * 75), 75)
@@ -391,7 +399,7 @@ def main() -> None:
             while not status_q.empty():
                 kind, payload = status_q.get_nowait()
                 if kind == "status":
-                    status_placeholder.info(payload)
+                    append_status(payload)
 
         except LinkedInAuthError as exc:
             progress_bar.empty()
@@ -425,7 +433,7 @@ def main() -> None:
             email_summary = sender.send_batch(
                 records,
                 dry_run=dry_run,
-                status_callback=lambda msg: status_placeholder.info(msg),
+                status_callback=append_status,
             )
 
         progress_bar.progress(100, text="Process complete!")
