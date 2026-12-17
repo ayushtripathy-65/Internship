@@ -621,17 +621,33 @@ class LinkedInScraper:
 
                 card_selector = (
                     "div.feed-shared-update-v2, "
+                    "div[data-view-name='feed-full-update'], "
+                    "div[data-urn*='urn:li:activity'], "
+                    "div[data-chameleon-result-urn], "
                     "li.reusable-search__result-container, "
-                    "div[data-urn*='urn:li:activity']"
+                    "div.occludable-update"
                 )
 
                 try:
                     page.locator(card_selector).first.wait_for(
-                        state="visible", timeout=15000
+                        state="visible", timeout=20000
                     )
                 except PlaywrightTimeoutError:
+                    page_title = ""
+                    body_preview = ""
+                    try:
+                        page_title = page.title()
+                        body_preview = clean_text(page.locator("body").inner_text())[:220]
+                    except Exception:
+                        pass
                     logger.warning(
-                        "No post cards appeared on the search page within 15 seconds."
+                        "No post cards appeared (URL: %s, title: '%s', text: '%s').",
+                        page.url,
+                        page_title,
+                        body_preview,
+                    )
+                    notify(
+                        f"No post cards matched at {page.url} (title: '{page_title}')."
                     )
                     return []
 
